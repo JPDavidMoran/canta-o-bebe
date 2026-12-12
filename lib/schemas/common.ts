@@ -13,3 +13,4 @@ export const idSchema = z.uuid({ message: "Identificador inválido" });
 
 export const roomCodeParamsSchema = z.object({ code: roomCodeSchema });
 export const idParamsSchema = z.object({ id: idSchema });
+export const roomPromptParamsSchema = z.object({ code: roomCodeSchema, id: idSchema });

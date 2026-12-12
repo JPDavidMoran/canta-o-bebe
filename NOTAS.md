@@ -89,6 +89,13 @@ Si falta o está mal alguna variable del servidor, la app **no arranca** y dice 
 - **En un reto vota todo el grupo menos el elegido.** "Todos votaron" excluye al elegido.
 - **Pregunta sin votos → nadie canta.**
 - **Ideas de invitados con el doble de probabilidad** que las precargadas.
+- **Ideas por defecto (decisión del organizador):** 10 retos y 8 preguntas. Se quitaron de la lista del
+  README los retos "estado de WhatsApp" y "peinado ridículo", y las preguntas "Las Vegas", "dormido en su
+  propia fiesta", "GPS" y "olvide el nombre". Solo afecta a salas nuevas.
+- **Lista de ideas en el celular** (pedido del usuario): pestañas Retos / Preguntas con todas las ideas de
+  la sala, quién la subió y si está disponible o ya salió. **Cada jugador solo puede editar o borrar sus
+  propias ideas, y solo mientras no hayan salido** (opción A elegida por el usuario). Las precargadas solo
+  las modera el host.
 - **🔄 Cambiar idea** (pedido del usuario, solo host): mismo jugador, otra idea al azar; la descartada queda
   usada; se borran los votos y el tiempo de votación empieza de nuevo. Solo con la votación abierta.
 - **Saltar**: cancela la ronda; la idea queda usada; en `sin_repetir` el jugador elegido vuelve a estar disponible.

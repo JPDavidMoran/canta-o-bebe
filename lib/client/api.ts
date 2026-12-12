@@ -19,6 +19,14 @@ export function postJson<T>(url: string, body: unknown = {}): Promise<T> {
   return request<T>(url, { method: "POST", body: JSON.stringify(body) });
 }
 
+export function patchJson<T>(url: string, body: unknown): Promise<T> {
+  return request<T>(url, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function deleteJson<T>(url: string, body: unknown): Promise<T> {
+  return request<T>(url, { method: "DELETE", body: JSON.stringify(body) });
+}
+
 export function getJson<T>(url: string): Promise<T> {
   return request<T>(url, { method: "GET", cache: "no-store" });
 }

@@ -4,6 +4,7 @@ import { roomPhase } from "@/lib/game/phase";
 import type { RoomSnapshot } from "@/lib/client/snapshot";
 import type { Player } from "@/lib/game/types";
 import { Leaderboard } from "@/components/shared/Leaderboard";
+import { IdeasList } from "./IdeasList";
 import { PhoneRound } from "./PhoneRound";
 import { PlayerList } from "./PlayerList";
 import { SubmitPrompt } from "./SubmitPrompt";
@@ -22,7 +23,10 @@ export function PhoneGame({ snapshot, me }: { snapshot: RoomSnapshot; me: Player
       {phase === "finished" ? (
         <Leaderboard players={snapshot.players} />
       ) : (
-        <SubmitPrompt code={snapshot.room.code} authorId={me.id} prompts={snapshot.prompts} />
+        <>
+          <SubmitPrompt code={snapshot.room.code} authorId={me.id} prompts={snapshot.prompts} />
+          <IdeasList code={snapshot.room.code} me={me} prompts={snapshot.prompts} players={snapshot.players} />
+        </>
       )}
       <PlayerList players={activePlayers} meId={me.id} />
     </main>

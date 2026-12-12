@@ -39,3 +39,13 @@ describe("schemas", () => {
     expect(settingsSchema.safeParse({ code: "KRAO", roulette_mode: "con_repetir" }).success).toBe(true);
   });
 });
+
+describe("own idea schemas", () => {
+  it("validates edits and deletes", async () => {
+    const { editPromptSchema, removeOwnPromptSchema } = await import("@/lib/schemas/guest");
+    expect(editPromptSchema.safeParse({ authorId: UUID, text: "  nuevo " }).data?.text).toBe("nuevo");
+    expect(editPromptSchema.safeParse({ authorId: UUID, text: "" }).success).toBe(false);
+    expect(editPromptSchema.safeParse({ authorId: UUID, text: "a".repeat(201) }).success).toBe(false);
+    expect(removeOwnPromptSchema.safeParse({}).success).toBe(false);
+  });
+});

@@ -36,6 +36,7 @@ export interface PromptRepository {
   getById(id: string): Promise<Prompt>;
   create(prompt: NewPrompt): Promise<Prompt>;
   createMany(prompts: readonly NewPrompt[]): Promise<void>;
+  updateText(id: string, text: string): Promise<void>;
   markUsed(id: string): Promise<void>;
   resetUsed(roomId: string, type?: PromptType): Promise<void>;
   remove(id: string): Promise<void>;
