@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-stage: #0b0614;
+  --color-panel: #1a1029;
+  --color-neon: #ff3ea5;
+  --color-gold: #ffc53d;
+  --color-mint: #3ef0a5;
+  --font-display: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-stage);
+  color: #fff;
+}
+
+body {
+  min-height: 100dvh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
