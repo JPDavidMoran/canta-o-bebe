@@ -11,7 +11,7 @@ import type { ServiceDeps } from "./deps";
 const ROUND_IN_PROGRESS = "Hay una ronda en curso: ciérrala o sáltala primero";
 
 /** The single server-side place where a round's player and idea are chosen (README §4). */
-export function createSpinService({ repos, rng, now }: ServiceDeps) {
+export function createSpinService({ repos, rng, now, notifier }: ServiceDeps) {
   async function assertNoOpenRound(room: Room): Promise<void> {
     if (!room.current_round_id) return;
     const current = await repos.rounds.getById(room.current_round_id);
@@ -46,6 +46,7 @@ export function createSpinService({ repos, rng, now }: ServiceDeps) {
       await commitPromptPick(repos, room.id, round.type, promptPick);
       if (playerPick) await commitPlayerPick(repos, room, playerPick);
       if (room.status === "lobby") await repos.rooms.update(room.id, { status: "playing" });
+      notifier.roomChanged(room.id);
       logger.info("round started", { roomId: room.id, roundId: round.id, type: round.type });
       return round;
     },

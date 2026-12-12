@@ -3,7 +3,7 @@ import { assertCanVote, nextTransition, type VoteChoice } from "@/lib/game/votin
 import type { ServiceDeps } from "./deps";
 import type { RoundLifecycleService } from "./roundLifecycleService";
 
-export function createVoteService({ repos, now }: ServiceDeps, lifecycle: Pick<RoundLifecycleService, "closeIfOpen">) {
+export function createVoteService({ repos, now, notifier }: ServiceDeps, lifecycle: Pick<RoundLifecycleService, "closeIfOpen">) {
   return {
     /** Records one vote; in a question, the last expected vote closes the round right away. */
     async vote(roundId: string, voterId: string, choice: VoteChoice): Promise<void> {
@@ -19,6 +19,7 @@ export function createVoteService({ repos, now }: ServiceDeps, lifecycle: Pick<R
         passed: "passed" in choice ? choice.passed : null,
         voted_player_id: "votedPlayerId" in choice ? choice.votedPlayerId : null,
       });
+      notifier.roomChanged(round.room_id);
       const votes = await repos.votes.listByRound(roundId);
       if (nextTransition(round, players, votes, now()) === "close") await lifecycle.closeIfOpen(roundId);
     },

@@ -72,10 +72,16 @@ Si falta o está mal alguna variable del servidor, la app **no arranca** y dice 
   por IP bloquean el login 1 minuto.
 - **Todas las escrituras pasan por la API del servidor** (también entrar, subir ideas y votar). RLS solo
   permite lectura pública; el cliente lee y escucha cambios con la `anon key`.
-- **Sincronización:** ante cualquier evento Realtime, cada pantalla vuelve a leer el estado completo de la
-  sala (es pequeño). Además relee cada 10 s y al volver a la pestaña, por si se pierde un evento.
-- Supabase no filtra eventos `DELETE` por sala; por eso las operaciones que borran (moderar, cambiar idea,
-  reiniciar) actualizan `rooms.updated_at` para avisar a las pantallas.
+- **Sincronización:** después de cada escritura, el servidor manda un aviso Broadcast `room_changed` al
+  canal `room:<id>` y cada pantalla vuelve a leer el estado completo de la sala (es pequeño). Además relee
+  cada 10 s y al volver a la pestaña, por si se pierde un aviso.
+- **Avisos agrupados (máx. 1 cada 300 ms por sala):** Realtime cobra y limita un mensaje *por pantalla
+  conectada*. Con 18 pantallas, escuchar las tablas (`postgres_changes`) pasaba el tope del plan Free
+  (100 mensajes/s) con 6 votos en un segundo, y un reinicio de ciclo o de ideas mandaba cientos de golpe.
+  Agrupados quedan en ~60 mensajes/s como máximo. El agrupador vive en memoria: pensado para **una sola
+  instancia** en Railway.
+- El canal es público (cualquiera con la `anon key` podría mandar avisos falsos); lo peor que causa es
+  que las pantallas relean de más, así que se acepta para una fiesta.
 
 ### Modelo de datos (cambios sobre README §5)
 - `rooms.vote_seconds` (30 por defecto, configurable 10–180) y `rooms.updated_at`.

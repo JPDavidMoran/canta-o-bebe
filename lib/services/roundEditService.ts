@@ -10,7 +10,7 @@ import type { ServiceDeps } from "./deps";
 const OPEN_STATUSES: readonly RoundStatus[] = ["spinning", "revealed", "voting"];
 
 /** Host corrections to a round in progress: swap its idea or skip it. */
-export function createRoundEditService({ repos, rng, now }: ServiceDeps) {
+export function createRoundEditService({ repos, rng, now, notifier }: ServiceDeps) {
   return {
     /** Same player, new random idea; votes and the timer start over. */
     async changePrompt(roundId: string): Promise<void> {
@@ -24,6 +24,7 @@ export function createRoundEditService({ repos, rng, now }: ServiceDeps) {
       await commitPromptPick(repos, room.id, round.type, pick);
       if (round.prompt_id) await repos.prompts.markUsed(round.prompt_id);
       await repos.rooms.touch(room.id);
+      notifier.roomChanged(room.id);
       logger.info("prompt changed", { roomId: room.id, roundId, promptId: pick.chosen.id });
     },
 
@@ -36,6 +37,7 @@ export function createRoundEditService({ repos, rng, now }: ServiceDeps) {
       if (round.target_player_id && room.roulette_mode === "sin_repetir") {
         await repos.players.update(round.target_player_id, { picked_in_cycle: false });
       }
+      notifier.roomChanged(room.id);
       logger.info("round skipped", { roomId: room.id, roundId });
     },
   };

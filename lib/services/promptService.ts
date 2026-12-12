@@ -10,7 +10,7 @@ export interface NewGuestPrompt {
   authorId: string;
 }
 
-export function createPromptService({ repos }: ServiceDeps) {
+export function createPromptService({ repos, notifier }: ServiceDeps) {
   async function openRoom(code: string): Promise<Room> {
     const room = await repos.rooms.getByCode(code);
     if (room.status === "finished") throw new GameRuleError("El juego ya terminó");
@@ -37,6 +37,7 @@ export function createPromptService({ repos }: ServiceDeps) {
       const author = await repos.players.getById(input.authorId);
       if (author.room_id !== room.id || !author.active) throw new GameRuleError("No puedes subir ideas a esta sala");
       const prompt = await repos.prompts.create({ room_id: room.id, type: input.type, text: input.text, author_id: author.id });
+      notifier.roomChanged(room.id);
       logger.info("prompt submitted", { roomId: room.id, promptId: prompt.id, type: prompt.type });
       return prompt;
     },
@@ -44,6 +45,7 @@ export function createPromptService({ repos }: ServiceDeps) {
     async editOwn(code: string, promptId: string, playerId: string, text: string): Promise<void> {
       const { room } = await ownPrompt(code, promptId, playerId);
       await repos.prompts.updateText(promptId, text);
+      notifier.roomChanged(room.id);
       logger.info("prompt edited", { roomId: room.id, promptId, playerId });
     },
 
@@ -51,6 +53,7 @@ export function createPromptService({ repos }: ServiceDeps) {
       const { room } = await ownPrompt(code, promptId, playerId);
       await repos.prompts.remove(promptId);
       await repos.rooms.touch(room.id);
+      notifier.roomChanged(room.id);
       logger.info("prompt removed by author", { roomId: room.id, promptId, playerId });
     },
 
@@ -60,6 +63,7 @@ export function createPromptService({ repos }: ServiceDeps) {
       const prompt = await promptInRoom(room, promptId);
       await repos.prompts.remove(prompt.id);
       await repos.rooms.touch(room.id);
+      notifier.roomChanged(room.id);
       logger.info("prompt removed", { roomId: room.id, promptId });
     },
   };
