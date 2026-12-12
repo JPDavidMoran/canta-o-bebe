@@ -6,7 +6,7 @@ import type { RouteContext } from "@/lib/http/withHandler";
 import { roomCodeParamsSchema } from "@/lib/schemas/common";
 import { spinSchema } from "@/lib/schemas/guest";
 import {
-  deletePromptSchema, kickSchema, overrideSchema, roomActionSchema, roundActionSchema, settingsSchema,
+  closeRoundSchema, deletePromptSchema, kickSchema, overrideSchema, roomActionSchema, roundActionSchema, settingsSchema,
 } from "@/lib/schemas/host";
 import { services } from "@/lib/services";
 
@@ -27,7 +27,10 @@ export async function spin(request: NextRequest, context: RouteContext<{ code: s
 type HostAction = (body: unknown) => Promise<unknown>;
 
 const HOST_ACTIONS: Record<string, HostAction> = {
-  close: (b) => services().lifecycle.close(parseWith(roundActionSchema, b).roundId),
+  close: (b) => {
+    const { roundId, outcome } = parseWith(closeRoundSchema, b);
+    return services().lifecycle.close(roundId, outcome ?? null);
+  },
   override: (b) => {
     const { roundId, outcome } = parseWith(overrideSchema, b);
     return services().lifecycle.override(roundId, outcome);

@@ -4,11 +4,11 @@ import { initialRoundTiming, isDue, restartedVotingTiming } from "@/lib/game/tim
 const NOW = new Date("2026-12-11T20:00:00.000Z");
 
 describe("initialRoundTiming", () => {
-  it("spins 4 s before a challenge, then opens voting", () => {
+  it("spins 4 s before a challenge, which has no voting deadline", () => {
     expect(initialRoundTiming("reto", NOW, 30)).toEqual({
       status: "spinning",
       reveal_at: "2026-12-11T20:00:04.000Z",
-      closes_at: "2026-12-11T20:00:34.000Z",
+      closes_at: null,
     });
   });
 
@@ -22,11 +22,15 @@ describe("initialRoundTiming", () => {
 });
 
 describe("restartedVotingTiming", () => {
-  it("restarts the full voting window from now", () => {
-    expect(restartedVotingTiming(NOW, 45)).toEqual({
+  it("restarts the full voting window from now for a question", () => {
+    expect(restartedVotingTiming("pregunta", NOW, 45)).toEqual({
       reveal_at: "2026-12-11T20:00:00.000Z",
       closes_at: "2026-12-11T20:00:45.000Z",
     });
+  });
+
+  it("keeps a challenge without deadline", () => {
+    expect(restartedVotingTiming("reto", NOW, 45)).toEqual({ reveal_at: "2026-12-11T20:00:00.000Z", closes_at: null });
   });
 });
 

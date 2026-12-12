@@ -174,7 +174,7 @@ describe("spinService", () => {
       const round = await ctx.spin.spin(room.code, "reto");
       ctx.setClock(at(i * 100));
       await ctx.lifecycle.advance(round.id);
-      await ctx.lifecycle.advance(round.id);
+      await ctx.lifecycle.close(round.id, "pass");
       expect(ctx.state.rounds.at(-1)!.status).toBe("result");
     }
     expect(ctx.state.rooms[0]!.cycle).toBe(2);
@@ -205,14 +205,17 @@ describe("round lifecycle and votes", () => {
     expect(ctx.state.rounds[0]!.status).toBe("revealed");
   });
 
-  it("closes with the last vote and charges a shot + song on fail", async () => {
+  it("a challenge stays open after everyone voted, until the host ends it", async () => {
     const ctx = setup();
     const { players, round } = await challengeRound(ctx);
     ctx.setClock(at(4));
     await ctx.lifecycle.advance(round.id);
     await ctx.votes.vote(round.id, players[1]!.id, { passed: false });
-    expect(ctx.state.rounds[0]!.status).toBe("revealed");
     await ctx.votes.vote(round.id, players[2]!.id, { passed: false });
+    ctx.setClock(at(3600));
+    await ctx.lifecycle.advance(round.id);
+    expect(ctx.state.rounds[0]!.status).toBe("revealed");
+    await ctx.lifecycle.close(round.id);
     expect(ctx.state.rounds[0]).toMatchObject({ status: "result", result: { outcome: "fail" } });
     expect(playerById(ctx.state, players[0]!.id)).toMatchObject({ songs: 1, shots: 1 });
   });
@@ -228,17 +231,28 @@ describe("round lifecycle and votes", () => {
     await expect(ctx.votes.vote(round.id, "nobody", { passed: true })).rejects.toThrow(NotFoundError);
   });
 
-  it("closes on time, counting a pass on a tie or no votes, and applies counters once", async () => {
+  it("with a tie or no votes the host must decide, and the decision applies the counters once", async () => {
     const ctx = setup();
     const { players, round } = await challengeRound(ctx);
     ctx.setClock(at(4));
     await ctx.lifecycle.advance(round.id);
-    ctx.setClock(at(34));
-    expect(await ctx.lifecycle.advance(round.id)).toBe("close");
-    await ctx.lifecycle.advance(round.id);
+    await expect(ctx.lifecycle.close(round.id)).rejects.toThrow(GameRuleError);
+    expect(ctx.state.rounds[0]!.status).toBe("revealed");
+    await ctx.lifecycle.close(round.id, "pass");
     expect(ctx.state.rounds[0]!.result).toEqual({ outcome: "pass" });
     expect(playerById(ctx.state, players[0]!.id).challenges_done).toBe(1);
-    await expect(ctx.lifecycle.close(round.id)).rejects.toThrow(GameRuleError);
+    await expect(ctx.lifecycle.close(round.id, "pass")).rejects.toThrow(GameRuleError);
+    expect(playerById(ctx.state, players[0]!.id).challenges_done).toBe(1);
+  });
+
+  it("the majority wins even if the host picks the other side", async () => {
+    const ctx = setup();
+    const { players, round } = await challengeRound(ctx);
+    ctx.setClock(at(4));
+    await ctx.lifecycle.advance(round.id);
+    await ctx.votes.vote(round.id, players[1]!.id, { passed: true });
+    await ctx.lifecycle.close(round.id, "fail");
+    expect(ctx.state.rounds[0]!.result).toEqual({ outcome: "pass" });
   });
 
   it("lets the host override a challenge and fixes the counters", async () => {
@@ -246,11 +260,20 @@ describe("round lifecycle and votes", () => {
     const { players, round } = await challengeRound(ctx);
     ctx.setClock(at(4));
     await ctx.lifecycle.advance(round.id);
-    await ctx.lifecycle.close(round.id);
+    await ctx.lifecycle.close(round.id, "pass");
     await ctx.lifecycle.override(round.id, "fail");
     expect(playerById(ctx.state, players[0]!.id)).toMatchObject({ songs: 1, shots: 1, challenges_done: 0 });
     await ctx.lifecycle.override(round.id, "fail");
     expect(playerById(ctx.state, players[0]!.id)).toMatchObject({ songs: 1, shots: 1 });
+  });
+
+  it("question: closes on its own when time is up", async () => {
+    const ctx = setup();
+    const { room } = await roomWithPlayers(ctx, ["Ana", "Beto"]);
+    const round = await ctx.spin.spin(room.code, "pregunta");
+    ctx.setClock(at(31));
+    expect(await ctx.lifecycle.advance(round.id)).toBe("close");
+    expect(ctx.state.rounds[0]).toMatchObject({ status: "result", result: { winners: [] } });
   });
 
   it("question: everyone tied for most votes sings", async () => {
@@ -284,7 +307,8 @@ describe("roundEditService", () => {
     const updated = ctx.state.rounds[0]!;
     expect(updated.prompt_id).not.toBe(oldPrompt);
     expect(updated.target_player_id).toBe(players[0]!.id);
-    expect(updated.closes_at).toBe(at(40).toISOString());
+    expect(updated.reveal_at).toBe(at(10).toISOString());
+    expect(updated.closes_at).toBeNull();
     expect(ctx.state.votes).toHaveLength(0);
     expect(ctx.state.prompts.find((p) => p.id === oldPrompt)!.used).toBe(true);
   });
