@@ -8,6 +8,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 import { createSupabaseRepositories } from "@/lib/repositories/supabase";
 import type { ServiceDeps } from "./deps";
 import { createHostAuthService } from "./hostAuthService";
+import { createPlayerAuthService } from "./playerAuthService";
 import { createPlayerService } from "./playerService";
 import { createPromptService } from "./promptService";
 import { createRoomService } from "./roomService";
@@ -43,6 +44,7 @@ function buildServices() {
   return {
     rooms: createRoomService(deps),
     players: createPlayerService(deps),
+    playerAuth: createPlayerAuthService({ secret: env.SESSION_SECRET }),
     prompts: createPromptService(deps),
     spin: createSpinService(deps),
     lifecycle,

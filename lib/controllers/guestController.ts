@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { VoteChoice } from "@/lib/game/voting";
 import { parseBody, parseWith } from "@/lib/http/parseBody";
+import { requirePlayer } from "@/lib/http/playerSession";
 import type { RouteContext } from "@/lib/http/withHandler";
 import { idParamsSchema, roomCodeParamsSchema, roomPromptParamsSchema } from "@/lib/schemas/common";
 import { editPromptSchema, joinSchema, removeOwnPromptSchema, submitPromptSchema, voteSchema } from "@/lib/schemas/guest";
@@ -14,12 +15,14 @@ export async function joinRoom(request: NextRequest, context: RouteContext<CodeP
   const { code } = parseWith(roomCodeParamsSchema, await context.params);
   const { name } = await parseBody(request, joinSchema);
   const player = await services().players.join(code, name);
-  return NextResponse.json({ player }, { status: 201 });
+  const token = services().playerAuth.issueToken(player.id);
+  return NextResponse.json({ player, token }, { status: 201 });
 }
 
 export async function submitPrompt(request: NextRequest, context: RouteContext<CodeParams>) {
   const { code } = parseWith(roomCodeParamsSchema, await context.params);
   const input = await parseBody(request, submitPromptSchema);
+  requirePlayer(request, input.authorId);
   const prompt = await services().prompts.submit(code, input);
   return NextResponse.json({ prompt }, { status: 201 });
 }
@@ -27,6 +30,7 @@ export async function submitPrompt(request: NextRequest, context: RouteContext<C
 export async function editOwnPrompt(request: NextRequest, context: RouteContext<RoomPromptParams>) {
   const { code, id } = parseWith(roomPromptParamsSchema, await context.params);
   const { authorId, text } = await parseBody(request, editPromptSchema);
+  requirePlayer(request, authorId);
   await services().prompts.editOwn(code, id, authorId, text);
   return NextResponse.json({ ok: true });
 }
@@ -34,6 +38,7 @@ export async function editOwnPrompt(request: NextRequest, context: RouteContext<
 export async function removeOwnPrompt(request: NextRequest, context: RouteContext<RoomPromptParams>) {
   const { code, id } = parseWith(roomPromptParamsSchema, await context.params);
   const { authorId } = await parseBody(request, removeOwnPromptSchema);
+  requirePlayer(request, authorId);
   await services().prompts.removeOwn(code, id, authorId);
   return NextResponse.json({ ok: true });
 }
@@ -41,6 +46,7 @@ export async function removeOwnPrompt(request: NextRequest, context: RouteContex
 export async function castVote(request: NextRequest, context: RouteContext<IdParams>) {
   const { id } = parseWith(idParamsSchema, await context.params);
   const body = await parseBody(request, voteSchema);
+  requirePlayer(request, body.voterId);
   const choice: VoteChoice = "passed" in body ? { passed: body.passed } : { votedPlayerId: body.votedPlayerId };
   await services().votes.vote(id, body.voterId, choice);
   return NextResponse.json({ ok: true }, { status: 201 });

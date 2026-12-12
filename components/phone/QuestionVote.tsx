@@ -1,6 +1,7 @@
 "use client";
 
 import { guestApi } from "@/lib/client/guestApi";
+import { useLocalBallot } from "@/lib/client/useLocalBallot";
 import { tallyQuestion } from "@/lib/game/tally";
 import type { Player, Round, Vote } from "@/lib/game/types";
 import { Countdown } from "@/components/shared/Countdown";
@@ -9,6 +10,7 @@ import { VoteBars } from "@/components/shared/VoteBars";
 import { Button, Card, ErrorText } from "@/components/shared/ui";
 import { useAction } from "@/components/shared/useAction";
 import { VoteProgress } from "@/components/shared/VoteProgress";
+import { usePlayerSessionContext } from "./PlayerSessionContext";
 
 interface QuestionVoteProps {
   round: Round;
@@ -20,9 +22,14 @@ interface QuestionVoteProps {
 
 export function QuestionVote({ round, promptText, players, votes, me }: QuestionVoteProps) {
   const { run, pending, error } = useAction();
-  const hasVoted = votes.some((vote) => vote.voter_id === me.id);
+  const session = usePlayerSessionContext();
+  const { votedHere, markVoted } = useLocalBallot(round);
+  const hasVoted = votedHere || votes.some((vote) => vote.voter_id === me.id);
   const candidates = players.filter((player) => player.active);
-  const vote = (votedPlayerId: string) => run(() => guestApi.vote(round.id, me.id, { votedPlayerId }));
+  const vote = (votedPlayerId: string) => run(async () => {
+    await guestApi.vote(round.id, session, { votedPlayerId });
+    markVoted();
+  });
 
   return (
     <Card className="flex flex-col gap-4 text-center">

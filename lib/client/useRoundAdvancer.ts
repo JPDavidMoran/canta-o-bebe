@@ -1,28 +1,24 @@
 "use client";
 
 import { useEffect } from "react";
+import { roundDeadline } from "@/lib/game/roundFlow";
 import type { Round } from "@/lib/game/types";
-import { isVotingOpen } from "@/lib/game/voting";
 import { guestApi } from "./guestApi";
 
 const CHECK_INTERVAL_MS = 1000;
 
-function dueTime(round: Round): string | null {
-  if (round.status === "spinning") return round.reveal_at;
-  return isVotingOpen(round) ? round.closes_at : null;
-}
-
 /**
- * Asks the server to move the round on once its timer runs out. Used by the TV and the
- * host; the server re-checks the time, so a fast clock or a double call is harmless.
+ * Asks the server to move the round on once its timer runs out. The TV and the host call
+ * it on time; phones pass a grace delay so they only step in when those screens are asleep.
+ * The server re-checks the time and only one caller wins, so extra calls are harmless.
  */
-export function useRoundAdvancer(round: Round | null) {
+export function useRoundAdvancer(round: Round | null, graceMs = 0) {
   const roundId = round?.id;
-  const due = round ? dueTime(round) : null;
+  const deadline = round ? roundDeadline(round) : null;
 
   useEffect(() => {
-    if (!roundId || !due) return;
-    const dueMs = new Date(due).getTime();
+    if (!roundId || !deadline) return;
+    const dueMs = new Date(deadline).getTime() + graceMs;
     let inFlight = false;
     const timer = setInterval(async () => {
       if (inFlight || Date.now() < dueMs) return;
@@ -36,5 +32,5 @@ export function useRoundAdvancer(round: Round | null) {
       }
     }, CHECK_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [roundId, due]);
+  }, [roundId, deadline, graceMs]);
 }

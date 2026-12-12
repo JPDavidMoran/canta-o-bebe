@@ -6,15 +6,16 @@ import { MAX_PROMPT_LENGTH, QUESTION_PREFIX } from "@/lib/game/constants";
 import type { Prompt, PromptType } from "@/lib/game/types";
 import { Button, Card, ErrorText } from "@/components/shared/ui";
 import { useAction } from "@/components/shared/useAction";
+import { usePlayerSessionContext } from "./PlayerSessionContext";
 import { useToast } from "@/components/shared/useToast";
 
 interface SubmitPromptProps {
   code: string;
-  authorId: string;
   prompts: readonly Prompt[];
 }
 
-export function SubmitPrompt({ code, authorId, prompts }: SubmitPromptProps) {
+export function SubmitPrompt({ code, prompts }: SubmitPromptProps) {
+  const session = usePlayerSessionContext();
   const [type, setType] = useState<PromptType | null>(null);
   const [text, setText] = useState("");
   const { run, pending, error } = useAction();
@@ -23,7 +24,7 @@ export function SubmitPrompt({ code, authorId, prompts }: SubmitPromptProps) {
 
   async function submit() {
     if (!type) return;
-    const ok = await run(() => guestApi.submitPrompt(code, type, text, authorId));
+    const ok = await run(() => guestApi.submitPrompt(code, type, text, session));
     if (!ok) return;
     setText("");
     setType(null);

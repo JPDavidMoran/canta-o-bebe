@@ -7,6 +7,7 @@ import { playerName } from "@/lib/game/phase";
 import type { Player, Prompt } from "@/lib/game/types";
 import { Button, ErrorText } from "@/components/shared/ui";
 import { useAction } from "@/components/shared/useAction";
+import { usePlayerSessionContext } from "./PlayerSessionContext";
 
 interface IdeaItemProps {
   code: string;
@@ -21,17 +22,18 @@ function authorLabel(prompt: Prompt, me: Player, players: readonly Player[]): st
 }
 
 export function IdeaItem({ code, prompt, me, players }: IdeaItemProps) {
+  const session = usePlayerSessionContext();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(prompt.text);
   const { run, pending, error } = useAction();
   const canManage = prompt.author_id === me.id && !prompt.used;
 
   async function save() {
-    if (await run(() => guestApi.editPrompt(code, prompt.id, me.id, draft))) setEditing(false);
+    if (await run(() => guestApi.editPrompt(code, prompt.id, session, draft))) setEditing(false);
   }
 
   function remove() {
-    if (window.confirm("¿Borrar esta idea?")) void run(() => guestApi.removePrompt(code, prompt.id, me.id));
+    if (window.confirm("¿Borrar esta idea?")) void run(() => guestApi.removePrompt(code, prompt.id, session));
   }
 
   return (
