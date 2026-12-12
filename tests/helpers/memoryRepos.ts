@@ -93,6 +93,7 @@ export function createMemoryRepos(seed: Partial<MemoryState> = {}) {
       async createMany(rows) {
         rows.forEach((input) => state.prompts.push({ id: id("prompt"), used: false, created_at: T0, ...input }));
       },
+      async updateText(promptId, text) { found(state.prompts.find((p) => p.id === promptId), "x").text = text; },
       async markUsed(promptId) { found(state.prompts.find((p) => p.id === promptId), "x").used = true; },
       async resetUsed(roomId, type) {
         state.prompts.filter((p) => p.room_id === roomId && (!type || p.type === type)).forEach((p) => { p.used = false; });

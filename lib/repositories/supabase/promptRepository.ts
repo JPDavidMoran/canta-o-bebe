@@ -21,6 +21,9 @@ export function createPromptRepository(db: SupabaseClient): PromptRepository {
     async createMany(rows) {
       assertOk(await prompts().insert([...rows]), "prompts.createMany");
     },
+    async updateText(id, text) {
+      assertOk(await prompts().update({ text }).eq("id", id), "prompts.updateText");
+    },
     async markUsed(id) {
       assertOk(await prompts().update({ used: true }).eq("id", id), "prompts.markUsed");
     },

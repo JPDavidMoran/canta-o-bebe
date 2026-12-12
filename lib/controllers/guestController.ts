@@ -2,12 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { VoteChoice } from "@/lib/game/voting";
 import { parseBody, parseWith } from "@/lib/http/parseBody";
 import type { RouteContext } from "@/lib/http/withHandler";
-import { idParamsSchema, roomCodeParamsSchema } from "@/lib/schemas/common";
-import { joinSchema, submitPromptSchema, voteSchema } from "@/lib/schemas/guest";
+import { idParamsSchema, roomCodeParamsSchema, roomPromptParamsSchema } from "@/lib/schemas/common";
+import { editPromptSchema, joinSchema, removeOwnPromptSchema, submitPromptSchema, voteSchema } from "@/lib/schemas/guest";
 import { services } from "@/lib/services";
 
 type CodeParams = { code: string };
 type IdParams = { id: string };
+type RoomPromptParams = { code: string; id: string };
 
 export async function joinRoom(request: NextRequest, context: RouteContext<CodeParams>) {
   const { code } = parseWith(roomCodeParamsSchema, await context.params);
@@ -21,6 +22,20 @@ export async function submitPrompt(request: NextRequest, context: RouteContext<C
   const input = await parseBody(request, submitPromptSchema);
   const prompt = await services().prompts.submit(code, input);
   return NextResponse.json({ prompt }, { status: 201 });
+}
+
+export async function editOwnPrompt(request: NextRequest, context: RouteContext<RoomPromptParams>) {
+  const { code, id } = parseWith(roomPromptParamsSchema, await context.params);
+  const { authorId, text } = await parseBody(request, editPromptSchema);
+  await services().prompts.editOwn(code, id, authorId, text);
+  return NextResponse.json({ ok: true });
+}
+
+export async function removeOwnPrompt(request: NextRequest, context: RouteContext<RoomPromptParams>) {
+  const { code, id } = parseWith(roomPromptParamsSchema, await context.params);
+  const { authorId } = await parseBody(request, removeOwnPromptSchema);
+  await services().prompts.removeOwn(code, id, authorId);
+  return NextResponse.json({ ok: true });
 }
 
 export async function castVote(request: NextRequest, context: RouteContext<IdParams>) {

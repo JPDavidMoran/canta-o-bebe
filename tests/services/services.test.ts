@@ -306,3 +306,36 @@ describe("roundEditService", () => {
     await expect(ctx.edits.skip(round.id)).rejects.toThrow(GameRuleError);
   });
 });
+
+describe("promptService: guests managing their own ideas", () => {
+  async function withGuestIdea() {
+    const ctx = setup(twoRoomRng());
+    const { room, players } = await roomWithPlayers(ctx, ["Ana", "Beto"]);
+    const idea = await ctx.prompts.submit(room.code, { type: "reto", text: "original", authorId: players[0]!.id });
+    return { ctx, room, players, idea };
+  }
+
+  it("lets the author edit the text", async () => {
+    const { ctx, room, players, idea } = await withGuestIdea();
+    await ctx.prompts.editOwn(room.code, idea.id, players[0]!.id, "nuevo texto");
+    expect(ctx.state.prompts.find((p) => p.id === idea.id)!.text).toBe("nuevo texto");
+  });
+
+  it("lets the author delete it and notifies listeners", async () => {
+    const { ctx, room, players, idea } = await withGuestIdea();
+    await ctx.prompts.removeOwn(room.code, idea.id, players[0]!.id);
+    expect(ctx.state.prompts.some((p) => p.id === idea.id)).toBe(false);
+    expect(ctx.state.touches).toContain(room.id);
+  });
+
+  it("refuses other players, used ideas, other rooms and finished games", async () => {
+    const { ctx, room, players, idea } = await withGuestIdea();
+    await expect(ctx.prompts.editOwn(room.code, idea.id, players[1]!.id, "x")).rejects.toThrow(GameRuleError);
+    const other = await ctx.rooms.createRoom();
+    await expect(ctx.prompts.removeOwn(other.code, idea.id, players[0]!.id)).rejects.toThrow(NotFoundError);
+    ctx.state.prompts.find((p) => p.id === idea.id)!.used = true;
+    await expect(ctx.prompts.editOwn(room.code, idea.id, players[0]!.id, "x")).rejects.toThrow(GameRuleError);
+    await ctx.rooms.finish(room.code);
+    await expect(ctx.prompts.removeOwn(room.code, idea.id, players[0]!.id)).rejects.toThrow(GameRuleError);
+  });
+});

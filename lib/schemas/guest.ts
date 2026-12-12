@@ -21,6 +21,12 @@ export const submitPromptSchema = z.object({
   authorId: idSchema,
 });
 
+const promptTextSchema = submitPromptSchema.shape.text;
+
+export const editPromptSchema = z.object({ authorId: idSchema, text: promptTextSchema });
+
+export const removeOwnPromptSchema = z.object({ authorId: idSchema });
+
 export const voteSchema = z.union([
   z.object({ voterId: idSchema, passed: z.boolean() }).strict(),
   z.object({ voterId: idSchema, votedPlayerId: idSchema }).strict(),
