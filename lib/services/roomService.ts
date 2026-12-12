@@ -12,7 +12,7 @@ export interface RoomSettings {
   vote_seconds?: number;
 }
 
-export function createRoomService({ repos, rng }: ServiceDeps) {
+export function createRoomService({ repos, rng, notifier }: ServiceDeps) {
   async function createWithUniqueCode(): Promise<Room> {
     for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt += 1) {
       try {
@@ -35,12 +35,16 @@ export function createRoomService({ repos, rng }: ServiceDeps) {
 
     async updateSettings(code: string, settings: RoomSettings): Promise<Room> {
       const room = await repos.rooms.getByCode(code);
-      return repos.rooms.update(room.id, settings);
+      const updated = await repos.rooms.update(room.id, settings);
+      notifier.roomChanged(room.id);
+      return updated;
     },
 
     async finish(code: string): Promise<Room> {
       const room = await repos.rooms.getByCode(code);
-      return repos.rooms.update(room.id, { status: "finished" });
+      const finished = await repos.rooms.update(room.id, { status: "finished" });
+      notifier.roomChanged(room.id);
+      return finished;
     },
 
     /** Clears rounds and counters; keeps players and ideas (README §3.5). */
@@ -51,6 +55,7 @@ export function createRoomService({ repos, rng }: ServiceDeps) {
       await repos.players.resetForNewGame(room.id);
       await repos.prompts.resetUsed(room.id);
       await repos.rooms.touch(room.id);
+      notifier.roomChanged(room.id);
       logger.info("room reset", { roomId: room.id });
     },
   };

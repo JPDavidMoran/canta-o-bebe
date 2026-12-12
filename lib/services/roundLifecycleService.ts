@@ -8,7 +8,7 @@ import type { ServiceDeps } from "./deps";
 
 const VOTING_STATUSES: readonly RoundStatus[] = ["revealed", "voting"];
 
-export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
+export function createRoundLifecycleService({ repos, now, notifier }: ServiceDeps) {
   /**
    * The conditional status update is the gate: if the TV, the host and the last vote all
    * try to close at once, only one wins and applies the counters.
@@ -19,6 +19,7 @@ export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
     const won = await repos.rounds.transition(roundId, VOTING_STATUSES, { status: "result", result });
     if (!won) return false;
     await repos.players.applyDeltas(statDeltas(round, result));
+    notifier.roomChanged(round.room_id);
     logger.info("round closed", { roomId: round.room_id, roundId, result });
     return true;
   }
@@ -34,7 +35,9 @@ export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
         repos.votes.listByRound(roundId),
       ]);
       const transition = nextTransition(round, players, votes, now());
-      if (transition === "reveal") await repos.rounds.transition(roundId, ["spinning"], { status: "revealed" });
+      if (transition === "reveal" && (await repos.rounds.transition(roundId, ["spinning"], { status: "revealed" }))) {
+        notifier.roomChanged(round.room_id);
+      }
       if (transition === "close") await closeIfOpen(roundId);
       return transition;
     },
@@ -55,6 +58,7 @@ export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
       const corrections = [...invertDeltas(statDeltas(round, round.result)), ...statDeltas(round, { outcome })];
       await repos.rounds.update(roundId, { result: { outcome } });
       await repos.players.applyDeltas(corrections);
+      notifier.roomChanged(round.room_id);
       logger.info("round overridden", { roomId: round.room_id, roundId, outcome });
     },
   };

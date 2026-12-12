@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ROOM_CHANGED_EVENT, roomChannelName } from "@/lib/realtime/roomChannel";
 import { browserSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "./api";
 import { loadRoomSnapshot, type RoomSnapshot } from "./snapshot";
@@ -8,7 +9,6 @@ import { loadRoomSnapshot, type RoomSnapshot } from "./snapshot";
 const REFETCH_DEBOUNCE_MS = 150;
 /** Safety net in case a Realtime event is lost (phone asleep, flaky Wi-Fi). */
 const SAFETY_REFRESH_MS = 10_000;
-const ROOM_TABLES = ["players", "prompts", "rounds", "votes"] as const;
 
 function useSnapshotLoader(code: string | null) {
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
@@ -41,12 +41,8 @@ function useRealtime(roomId: string | undefined, onChange: () => void) {
       timer = setTimeout(onChange, REFETCH_DEBOUNCE_MS);
     };
     const db = browserSupabase();
-    let channel = db
-      .channel(`room:${roomId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "rooms", filter: `id=eq.${roomId}` }, schedule);
-    for (const table of ROOM_TABLES) {
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `room_id=eq.${roomId}` }, schedule);
-    }
+    // The server sends one throttled notice per change burst instead of one message per row.
+    const channel = db.channel(roomChannelName(roomId)).on("broadcast", { event: ROOM_CHANGED_EVENT }, schedule);
     channel.subscribe((status) => status === "SUBSCRIBED" && schedule());
     return () => {
       clearTimeout(timer);
@@ -55,7 +51,7 @@ function useRealtime(roomId: string | undefined, onChange: () => void) {
   }, [roomId, onChange]);
 }
 
-/** Live room state: loads once, refetches on any Realtime change, on focus and every few seconds. */
+/** Live room state: loads once, refetches on every room notice, on focus and every few seconds. */
 export function useRoomSnapshot(code: string | null) {
   const { snapshot, error, refresh } = useSnapshotLoader(code);
 

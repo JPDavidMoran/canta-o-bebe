@@ -18,7 +18,7 @@ const at = (seconds: number) => new Date(START.getTime() + seconds * 1000);
 function setup(rng = sequenceRng(0)) {
   const { repos, state } = createMemoryRepos();
   let clock = START;
-  const deps: ServiceDeps = { repos, rng, now: () => clock };
+  const deps: ServiceDeps = { repos, rng, now: () => clock, notifier: { roomChanged: () => {} } };
   const lifecycle = createRoundLifecycleService(deps);
   return {
     state,

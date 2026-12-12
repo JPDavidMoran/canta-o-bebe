@@ -7,7 +7,7 @@ import type { ServiceDeps } from "./deps";
 /** Two guests joining with the same name at the same instant can collide; retry picks the next suffix. */
 const MAX_JOIN_ATTEMPTS = 3;
 
-export function createPlayerService({ repos }: ServiceDeps) {
+export function createPlayerService({ repos, notifier }: ServiceDeps) {
   async function createWithUniqueName(room: Room, name: string): Promise<Player> {
     for (let attempt = 1; attempt <= MAX_JOIN_ATTEMPTS; attempt += 1) {
       const existing = await repos.players.listByRoom(room.id);
@@ -26,6 +26,7 @@ export function createPlayerService({ repos }: ServiceDeps) {
       const room = await repos.rooms.getByCode(code);
       if (room.status === "finished") throw new GameRuleError("El juego ya terminó");
       const player = await createWithUniqueName(room, name);
+      notifier.roomChanged(room.id);
       logger.info("player joined", { roomId: room.id, playerId: player.id });
       return player;
     },
@@ -35,6 +36,7 @@ export function createPlayerService({ repos }: ServiceDeps) {
       const player = await repos.players.getById(playerId);
       if (player.room_id !== room.id) throw new NotFoundError("El jugador no está en esta sala");
       await repos.players.update(player.id, { active: false });
+      notifier.roomChanged(room.id);
       logger.info("player kicked", { roomId: room.id, playerId });
     },
   };
