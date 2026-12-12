@@ -78,6 +78,13 @@ create or replace function apply_player_stats(
 $$;
 revoke execute on function apply_player_stats(uuid, int, int, int) from public, anon, authenticated;
 
+-- Permisos explícitos para la Data API, por si el proyecto se creó sin
+-- "Grant API access to new tables automatically". RLS sigue limitando a anon a solo leer.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on rooms, players, prompts, rounds, votes to anon, authenticated;
+grant all on rooms, players, prompts, rounds, votes to service_role;
+grant execute on function apply_player_stats(uuid, int, int, int) to service_role;
+
 -- Seguridad (nivel fiesta): lectura pública, ninguna escritura desde el cliente.
 -- Todas las escrituras pasan por el servidor con la service role key.
 alter table rooms enable row level security;
