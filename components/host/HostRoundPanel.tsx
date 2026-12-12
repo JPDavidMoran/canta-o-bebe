@@ -10,6 +10,7 @@ import { resultCopy } from "@/components/shared/ResultMessage";
 import { Button, Card, ErrorText } from "@/components/shared/ui";
 import { useAction } from "@/components/shared/useAction";
 import { VoteProgress } from "@/components/shared/VoteProgress";
+import { HostCloseButtons } from "./HostCloseButtons";
 
 const STATUS_LABEL = { spinning: "🎡 Girando", revealed: "😈 Reto en juego", voting: "❓ Votando", result: "🏁 Resultado", skipped: "⏭️ Saltada" };
 
@@ -33,7 +34,7 @@ export function HostRoundPanel({ snapshot }: { snapshot: RoomSnapshot }) {
       {open && <VoteProgress round={round} players={players} votes={votes} className="text-sm opacity-70" />}
       {round.status === "result" && <p className="font-bold">{resultCopy(round, players).emoji} {resultCopy(round, players).headline}</p>}
       <div className="grid grid-cols-2 gap-2">
-        {open && <Button tone="gold" disabled={pending} onClick={() => run(() => hostApi.close(round.id))}>Cerrar votación</Button>}
+        {open && <HostCloseButtons round={round} votes={votes} pending={pending} onClose={(outcome) => run(() => hostApi.close(round.id, outcome))} />}
         {open && <Button tone="ghost" disabled={pending} onClick={() => run(() => hostApi.changePrompt(round.id))}>🔄 Cambiar idea</Button>}
         {isOpenRound(round) && <Button tone="ghost" disabled={pending} onClick={() => run(() => hostApi.skip(round.id))}>⏭️ Saltar ronda</Button>}
         {isFinishedChallenge && (

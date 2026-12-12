@@ -13,9 +13,9 @@ export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
    * The conditional status update is the gate: if the TV, the host and the last vote all
    * try to close at once, only one wins and applies the counters.
    */
-  async function closeIfOpen(roundId: string): Promise<boolean> {
+  async function closeIfOpen(roundId: string, hostDecision: ChallengeOutcome | null = null): Promise<boolean> {
     const round = await repos.rounds.getById(roundId);
-    const result = resolveRound(round, await repos.votes.listByRound(roundId));
+    const result = resolveRound(round, await repos.votes.listByRound(roundId), hostDecision);
     const won = await repos.rounds.transition(roundId, VOTING_STATUSES, { status: "result", result });
     if (!won) return false;
     await repos.players.applyDeltas(statDeltas(round, result));
@@ -39,10 +39,11 @@ export function createRoundLifecycleService({ repos, now }: ServiceDeps) {
       return transition;
     },
 
-    async close(roundId: string): Promise<void> {
+    /** Host ends the round; for a challenge `decision` settles a tie or a round nobody voted on. */
+    async close(roundId: string, decision: ChallengeOutcome | null = null): Promise<void> {
       const round = await repos.rounds.getById(roundId);
       if (!isVotingOpen(round)) throw new GameRuleError("No hay una votación abierta en esta ronda");
-      await closeIfOpen(roundId);
+      await closeIfOpen(roundId, decision);
     },
 
     async override(roundId: string, outcome: ChallengeOutcome): Promise<void> {

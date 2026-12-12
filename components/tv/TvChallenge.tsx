@@ -24,6 +24,7 @@ export function TvChallenge({ round, promptText, players, votes }: TvChallengePr
       <div className="flex gap-12 text-4xl opacity-80">
         <VoteProgress round={round} players={players} votes={votes} />
         <Countdown until={round.closes_at} large />
+        <span>🎛️ El host termina la ronda</span>
       </div>
     </div>
   );

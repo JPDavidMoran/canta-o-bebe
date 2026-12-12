@@ -36,10 +36,18 @@ describe("nextTransition", () => {
     expect(nextTransition(round, players, [], new Date("2026-12-11T20:00:04.000Z"))).toBe("reveal");
   });
 
-  it("closes when time is up or everyone voted", () => {
-    expect(nextTransition(makeRound(), players, [], BEFORE_CLOSE)).toBeNull();
-    expect(nextTransition(makeRound(), players, [], AFTER_CLOSE)).toBe("close");
-    expect(nextTransition(makeRound(), players, [makeVote("b"), makeVote("c")], BEFORE_CLOSE)).toBe("close");
+  it("closes a question when time is up or everyone voted", () => {
+    const question = makeRound({ type: "pregunta", status: "voting", target_player_id: null });
+    const everyone = ["a", "b", "c"].map((id) => makeVote(id));
+    expect(nextTransition(question, players, [], BEFORE_CLOSE)).toBeNull();
+    expect(nextTransition(question, players, [], AFTER_CLOSE)).toBe("close");
+    expect(nextTransition(question, players, everyone, BEFORE_CLOSE)).toBe("close");
+  });
+
+  it("never closes a challenge on its own: only the host ends it", () => {
+    const challenge = makeRound({ closes_at: null });
+    expect(nextTransition(challenge, players, [makeVote("b"), makeVote("c")], AFTER_CLOSE)).toBeNull();
+    expect(nextTransition(makeRound(), players, [], AFTER_CLOSE)).toBeNull();
   });
 
   it("does nothing for finished rounds", () => {

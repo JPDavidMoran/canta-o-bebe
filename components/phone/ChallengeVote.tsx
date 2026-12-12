@@ -44,6 +44,7 @@ export function ChallengeVote({ round, promptText, players, votes, me }: Challen
       ) : (
         <ChallengeBar tally={tallyChallenge(votes)} />
       )}
+      <p className="text-sm opacity-60">🎛️ El host termina la ronda: gana la mayoría y, si hay empate, decide el host.</p>
       <ErrorText message={error} />
     </Card>
   );

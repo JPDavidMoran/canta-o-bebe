@@ -12,6 +12,8 @@ export const loginSchema = z.object({
 
 export const roundActionSchema = z.object({ roundId: idSchema });
 
+export const closeRoundSchema = roundActionSchema.extend({ outcome: z.enum(CHALLENGE_OUTCOMES).optional() });
+
 export const overrideSchema = roundActionSchema.extend({ outcome: z.enum(CHALLENGE_OUTCOMES) });
 
 export const roomActionSchema = z.object({ code: roomCodeSchema });

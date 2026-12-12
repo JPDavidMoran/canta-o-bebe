@@ -20,7 +20,7 @@ export function createRoundEditService({ repos, rng, now }: ServiceDeps) {
       const discarded = round.prompt_id ? [round.prompt_id] : [];
       const pick = pickPrompt(await repos.prompts.listByRoom(room.id), round.type, rng, discarded);
       await repos.votes.removeByRound(roundId);
-      await repos.rounds.update(roundId, { prompt_id: pick.chosen.id, ...restartedVotingTiming(now(), room.vote_seconds) });
+      await repos.rounds.update(roundId, { prompt_id: pick.chosen.id, ...restartedVotingTiming(round.type, now(), room.vote_seconds) });
       await commitPromptPick(repos, room.id, round.type, pick);
       if (round.prompt_id) await repos.prompts.markUsed(round.prompt_id);
       await repos.rooms.touch(room.id);

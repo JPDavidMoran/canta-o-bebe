@@ -86,7 +86,11 @@ Si falta o está mal alguna variable del servidor, la app **no arranca** y dice 
 
 ### Reglas del juego
 - **Las preguntas no tienen ruleta**: pasan directo a votación (no hay jugador que sortear).
-- **En un reto vota todo el grupo menos el elegido.** "Todos votaron" excluye al elegido.
+- **En un reto vota todo el grupo menos el elegido.**
+- **Los retos no tienen límite de tiempo y nunca se cierran solos** (decisión del organizador), ni siquiera
+  cuando todos votaron. **Solo el host termina la ronda.** Al terminar gana la mayoría; si hay empate o
+  nadie votó, el host elige "Cumplió" o "No cumplió". Si el host elige algo distinto a una mayoría clara,
+  gana la mayoría (para corregir después está "Marcar: cumplió / no cumplió").
 - **Pregunta sin votos → nadie canta.**
 - **Ideas de invitados con el doble de probabilidad** que las precargadas.
 - **Ideas por defecto (decisión del organizador):** 10 retos y 8 preguntas. Se quitaron de la lista del
@@ -107,9 +111,10 @@ Si falta o está mal alguna variable del servidor, la app **no arranca** y dice 
 - Código de sala de 4 letras sin `I` ni `O` (se confunden con 1 y 0 en la tele).
 
 ### Tiempos
-- La ruleta gira 4 s (`reveal_at`); la votación dura `vote_seconds` desde que se revela.
+- La ruleta gira 4 s (`reveal_at`). Los retos no tienen `closes_at`. Las preguntas duran `vote_seconds`.
 - Cuando vence un tiempo, **la tele y el panel del host** piden al servidor avanzar la ronda; el servidor
-  revisa la hora y lo hace una sola vez (actualización condicional). El último voto también cierra la ronda.
+  revisa la hora y lo hace una sola vez (actualización condicional). En las preguntas, el último voto
+  también cierra la ronda.
 
 ---
 

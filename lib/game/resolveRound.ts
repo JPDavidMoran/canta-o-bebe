@@ -1,10 +1,19 @@
+import { GameRuleError } from "@/lib/errors";
 import { countVotesByPlayer, tallyChallenge } from "./tally";
 import type { ChallengeOutcome, Round, RoundResult, Vote } from "./types";
 
-/** A tie counts as a pass: the player only drinks when "no" clearly wins. */
-export function resolveChallenge(votes: readonly Vote[]): ChallengeOutcome {
+/** The side with more votes, or null on a tie or with no votes. */
+export function challengeMajority(votes: readonly Vote[]): ChallengeOutcome | null {
   const { passed, failed } = tallyChallenge(votes);
-  return failed > passed ? "fail" : "pass";
+  if (passed === failed) return null;
+  return passed > failed ? "pass" : "fail";
+}
+
+/** The majority decides; only when there is none does the host's decision count. */
+export function resolveChallenge(votes: readonly Vote[], hostDecision: ChallengeOutcome | null): ChallengeOutcome {
+  const outcome = challengeMajority(votes) ?? hostDecision;
+  if (!outcome) throw new GameRuleError("Hay empate o nadie votó: elige si cumplió o no");
+  return outcome;
 }
 
 /** Everyone tied for the most votes sings; with no votes at all, nobody does. */
@@ -15,7 +24,11 @@ export function resolveQuestion(votes: readonly Vote[]): string[] {
   return [...counts.entries()].filter(([, count]) => count === max).map(([playerId]) => playerId);
 }
 
-export function resolveRound(round: Pick<Round, "type">, votes: readonly Vote[]): RoundResult {
-  if (round.type === "reto") return { outcome: resolveChallenge(votes) };
+export function resolveRound(
+  round: Pick<Round, "type">,
+  votes: readonly Vote[],
+  hostDecision: ChallengeOutcome | null = null,
+): RoundResult {
+  if (round.type === "reto") return { outcome: resolveChallenge(votes, hostDecision) };
   return { winners: resolveQuestion(votes) };
 }

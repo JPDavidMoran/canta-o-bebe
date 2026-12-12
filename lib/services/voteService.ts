@@ -1,11 +1,11 @@
 import { NotFoundError } from "@/lib/errors";
-import { allVoted, assertCanVote, type VoteChoice } from "@/lib/game/voting";
+import { assertCanVote, nextTransition, type VoteChoice } from "@/lib/game/voting";
 import type { ServiceDeps } from "./deps";
 import type { RoundLifecycleService } from "./roundLifecycleService";
 
-export function createVoteService({ repos }: ServiceDeps, lifecycle: Pick<RoundLifecycleService, "closeIfOpen">) {
+export function createVoteService({ repos, now }: ServiceDeps, lifecycle: Pick<RoundLifecycleService, "closeIfOpen">) {
   return {
-    /** Records one vote; the last expected vote closes the round right away. */
+    /** Records one vote; in a question, the last expected vote closes the round right away. */
     async vote(roundId: string, voterId: string, choice: VoteChoice): Promise<void> {
       const round = await repos.rounds.getById(roundId);
       const players = await repos.players.listByRoom(round.room_id);
@@ -19,7 +19,8 @@ export function createVoteService({ repos }: ServiceDeps, lifecycle: Pick<RoundL
         passed: "passed" in choice ? choice.passed : null,
         voted_player_id: "votedPlayerId" in choice ? choice.votedPlayerId : null,
       });
-      if (allVoted(round, players, await repos.votes.listByRound(roundId))) await lifecycle.closeIfOpen(roundId);
+      const votes = await repos.votes.listByRound(roundId);
+      if (nextTransition(round, players, votes, now()) === "close") await lifecycle.closeIfOpen(roundId);
     },
   };
 }

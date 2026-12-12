@@ -23,9 +23,10 @@ export function isVotingOpen(round: Pick<Round, "status">): boolean {
   return round.status === "revealed" || round.status === "voting";
 }
 
+/** Questions close on time or when everyone voted; challenges only close when the host ends them. */
 export function nextTransition(round: Round, players: readonly Player[], votes: readonly Vote[], now: Date): RoundTransition {
   if (round.status === "spinning") return isDue(round.reveal_at, now) ? "reveal" : null;
-  if (!isVotingOpen(round)) return null;
+  if (!isVotingOpen(round) || round.type === "reto") return null;
   return isDue(round.closes_at, now) || allVoted(round, players, votes) ? "close" : null;
 }
 
