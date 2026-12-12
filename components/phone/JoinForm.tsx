@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import { guestApi } from "@/lib/client/guestApi";
+import type { PlayerSession } from "@/lib/client/playerSession";
 import { MAX_NAME_LENGTH } from "@/lib/game/constants";
 import { Button, Centered, ErrorText, Title } from "@/components/shared/ui";
 import { useAction } from "@/components/shared/useAction";
 
-export function JoinForm({ code, onJoined }: { code: string; onJoined: (playerId: string) => void }) {
+export function JoinForm({ code, onJoined }: { code: string; onJoined: (session: PlayerSession) => void }) {
   const [name, setName] = useState("");
   const { run, pending, error } = useAction();
 
   async function join() {
     await run(async () => {
-      const { player } = await guestApi.join(code, name);
-      onJoined(player.id);
+      const { player, token } = await guestApi.join(code, name);
+      onJoined({ playerId: player.id, token });
     });
   }
 

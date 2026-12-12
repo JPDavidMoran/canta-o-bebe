@@ -72,6 +72,13 @@ Si falta o está mal alguna variable del servidor, la app **no arranca** y dice 
   por IP bloquean el login 1 minuto.
 - **Todas las escrituras pasan por la API del servidor** (también entrar, subir ideas y votar). RLS solo
   permite lectura pública; el cliente lee y escucha cambios con la `anon key`.
+- **Token de jugador:** los IDs de jugador son públicos, así que al entrar el servidor entrega un token
+  (HMAC del ID con `SESSION_SECRET`, sin guardar nada en la base). Votar y subir, editar o borrar ideas
+  exigen el header `x-player-token`. El celular lo guarda en `localStorage` (`cob:players:v2`); quien
+  tenía una sesión anterior sin token vuelve a ver el formulario para entrar.
+- **Avanzar rondas:** el TV y el host avisan al servidor apenas vence un tiempo (fin de la ruleta, fin de
+  una pregunta). Los celulares también lo hacen, 3 s después, por si el TV o el host están dormidos; el
+  servidor vuelve a comprobar la hora y solo uno gana.
 - **Sincronización:** después de cada escritura, el servidor manda un aviso Broadcast `room_changed` al
   canal `room:<id>` y cada pantalla vuelve a leer el estado completo de la sala (es pequeño). Además relee
   cada 10 s y al volver a la pestaña, por si se pierde un aviso.

@@ -1,17 +1,18 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { usePlayerId } from "@/lib/client/usePlayerId";
+import { usePlayerSession } from "@/lib/client/usePlayerSession";
 import { useRoomSnapshot } from "@/lib/client/useRoomSnapshot";
 import { normalizeRoomCode } from "@/lib/game/roomCode";
 import { Centered, ErrorText, Title } from "@/components/shared/ui";
 import { JoinForm } from "./JoinForm";
 import { PhoneGame } from "./PhoneGame";
+import { PlayerSessionProvider } from "./PlayerSessionContext";
 import { RoomCodeForm } from "./RoomCodeForm";
 
 function PhoneRoom({ code }: { code: string }) {
   const { snapshot, error, refresh } = useRoomSnapshot(code);
-  const { playerId, ready, save } = usePlayerId(code);
+  const { session, ready, save } = usePlayerSession(code);
 
   if (error && !snapshot) {
     return (
@@ -23,8 +24,8 @@ function PhoneRoom({ code }: { code: string }) {
   }
   if (!snapshot || !ready) return <Centered><p className="animate-pulse text-2xl">Cargando… 🎤</p></Centered>;
 
-  const me = snapshot.players.find((player) => player.id === playerId);
-  if (!me) return <JoinForm code={code} onJoined={(id) => { save(id); void refresh(); }} />;
+  const me = session ? snapshot.players.find((player) => player.id === session.playerId) : undefined;
+  if (!session || !me) return <JoinForm code={code} onJoined={(joined) => { save(joined); void refresh(); }} />;
   if (!me.active) {
     return (
       <Centered>
@@ -33,7 +34,11 @@ function PhoneRoom({ code }: { code: string }) {
       </Centered>
     );
   }
-  return <PhoneGame snapshot={snapshot} me={me} />;
+  return (
+    <PlayerSessionProvider session={session}>
+      <PhoneGame snapshot={snapshot} me={me} />
+    </PlayerSessionProvider>
+  );
 }
 
 export function PhoneApp() {
