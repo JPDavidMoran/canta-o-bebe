@@ -24,7 +24,8 @@ Un juego para una noche de karaoke con ~16 amigos. Los invitados usan el celular
 - La ronda se queda trabada y hay que tocar la base a mano.
 - Dos pantallas muestran resultados distintos.
 - La tele no se lee desde el sillón.
-- La `service_role key` o el `HOST_PIN` llegan al navegador.
+- La `service_role key`, la contraseña del host o el secreto de sesión llegan al navegador.
+- Alguien que no es el host puede controlar el juego.
 
 ---
 
@@ -73,7 +74,8 @@ lib/
   services/      # orquestación: roomService, playerService, promptService, roundService, hostService
   repositories/  # acceso a Supabase: roomRepo, playerRepo, promptRepo, roundRepo, voteRepo
   schemas/       # Zod: cuerpos de cada endpoint
-  http/          # withHandler (log de request + manejador global de errores), errores tipados, authHost
+  http/          # withHandler (log de request + manejador global de errores), errores tipados
+  auth/          # login del host: verificación de contraseña, cookie de sesión firmada, límite de intentos
   supabase/      # client.ts (anon, navegador), server.ts (service role, solo servidor)
   config/env.ts  # lectura y validación de variables de entorno (fail fast)
   logger.ts      # logger estructurado (JSON en producción, legible en desarrollo)
@@ -159,10 +161,15 @@ Toda selección y cálculo pasa por `roundService` en el servidor. Para evitar c
 - **Girar** solo procede si la ronda actual está en `result` o `skipped` (o no hay ronda), y fija `rooms.current_round_id` con una actualización condicional sobre el valor anterior. El botón del host se deshabilita mientras hay una ronda abierta.
 
 ### 6.4 Acciones del host
-- Acceso: `/host` pide el PIN; se guarda en `sessionStorage` y viaja en la cabecera `x-host-pin`. El servidor lo compara con `HOST_PIN` en tiempo constante.
+- **Acceso (cambio respecto al README, pedido por el usuario):** en lugar del `HOST_PIN`, hay **un único host** que entra con **usuario y contraseña**. No hay registro ni más cuentas; los invitados siguen sin login.
+  - Credenciales en variables de entorno: `HOST_USERNAME` y `HOST_PASSWORD_HASH` (hash bcrypt; un script `npm run hash-password` lo genera). *(decisión propia: nunca la contraseña en texto plano.)*
+  - `POST /api/host/login` valida usuario y contraseña y emite una cookie de sesión `httpOnly`, `secure`, `sameSite=strict`, firmada con `SESSION_SECRET`, válida 12 h. `POST /api/host/logout` la borra.
+  - Todas las rutas del host verifican la cookie en el servidor; sin sesión válida → 401 y `/host` muestra el formulario de login.
+  - Límite de intentos de login: 5 fallos seguidos por IP bloquean 1 minuto (en memoria, suficiente con una sola instancia en Railway). Los logs nunca registran la contraseña.
 - **Crear sala** devuelve el código; el panel muestra los enlaces `/tv?room=CODE` y `/?room=CODE`. **Abrir lobby** = la sala recién creada ya está en `lobby`; el primer giro la pasa a `playing`. **Terminar juego** *(agregado)* pasa a `finished` y la tele muestra el ranking final.
 - **Override del reto:** revierte los contadores del resultado anterior y aplica los del nuevo.
-- **Saltar:** la ronda pasa a `skipped`; la idea queda `used = true` (era mala o repetida); en `sin_repetir` el jugador elegido vuelve a quedar disponible (`picked_in_cycle = false`) *(decisión propia)*.
+- **🔄 Cambiar idea (pedido por el usuario):** para cuando una idea es demasiado difícil o mala. Solo el host. La ronda sigue con el **mismo jugador**: se elige al instante otra idea al azar del mismo tipo (con la misma lógica de `pickPrompt`); la descartada queda `used = true`; se borran los votos de la ronda y se reinician `reveal_at`/`closes_at` (en el reto la ruleta no vuelve a girar: `reveal_at = ahora`). Solo con la ronda antes de `result`. La tele y los celulares lo ven en vivo.
+- **Saltar:** cancela la ronda entera (para seguir, el host vuelve a girar). La ronda pasa a `skipped`; la idea queda `used = true` (era mala o repetida); en `sin_repetir` el jugador elegido vuelve a quedar disponible (`picked_in_cycle = false`) *(decisión propia)*.
 - **Expulsar:** `active = false` (no se borra, para no romper votos pasados). Deja de ser elegible y de contar en "Votaron X/Y".
 - **Reiniciar:** borra rondas, pone contadores en 0, `picked_in_cycle = false`, `cycle = 1`, todas las ideas `used = false`, sala vuelve a `lobby`. Mantiene jugadores e ideas.
 - **Modo de ruleta** y **segundos de votación:** editables desde el panel.
@@ -182,7 +189,8 @@ Vistas según `rooms.status` y la ronda actual: lobby (QR a `NEXT_PUBLIC_SITE_UR
 | `POST /api/rooms/[code]/spin` | host | `{ type: 'reto' \| 'pregunta' \| 'aleatorio' }` → nueva ronda |
 | `POST /api/rounds/[id]/votes` | invitado | Vota (`passed` o `voted_player_id`) |
 | `POST /api/rounds/[id]/advance` | tele/host | Transición por tiempo (idempotente) |
-| `POST /api/host/[action]` | host | `close`, `override`, `skip`, `reset`, `kick`, `delete-prompt`, `settings`, `finish` |
+| `POST /api/host/login` · `POST /api/host/logout` | host | Abre / cierra la sesión del host |
+| `POST /api/host/[action]` | host (sesión) | `close`, `override`, `change-prompt`, `skip`, `reset`, `kick`, `delete-prompt`, `settings`, `finish` |
 
 Cada cuerpo se valida con Zod. Las lecturas no tienen endpoint: se hacen con Supabase `anon` desde el cliente.
 
@@ -194,9 +202,13 @@ Cada cuerpo se valida con Zod. Las lecturas no tienen endpoint: se hacen con Sup
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-HOST_PIN=1234
+HOST_USERNAME=
+HOST_PASSWORD_HASH=          # generar con: npm run hash-password
+SESSION_SECRET=              # 32+ caracteres aleatorios
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
+
+`HOST_PIN` del README desaparece. `env.ts` falla al arrancar si falta cualquiera de estas.
 
 En Railway las `NEXT_PUBLIC_*` deben estar definidas **antes del build**, porque Next las incrusta al compilar.
 
@@ -205,6 +217,7 @@ En Railway las `NEXT_PUBLIC_*` deben estar definidas **antes del build**, porque
 ## 9. Pruebas
 
 - **TDD con Vitest** en `lib/game/` (todo) y `lib/services/` (con repositorios mockeados).
+- Tests de `lib/auth/`: contraseña correcta/incorrecta, cookie válida/expirada/manipulada, bloqueo tras 5 fallos.
 - Tests de los esquemas Zod (inputs inválidos, límites: nombre vacío, 21 caracteres, texto vacío).
 - Sin tests contra la base real en esta etapa *(decisión propia)*: el checklist manual de README §9 cubre la integración.
 - Los tests pasan antes de cada commit.
